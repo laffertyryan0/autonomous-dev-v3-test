@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 env:
-  AI_MODEL: openrouter/z-ai/glm-5.3:free
+  AI_MODEL: openrouter/openrouter/auto-code
   AUTO_MERGE: 'true'
 
 permissions:
