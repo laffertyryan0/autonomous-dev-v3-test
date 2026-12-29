@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Neon Breakout</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        padding: 16px;
+        background: #060812;
+        color: #e2e8f0;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      }
+
+      canvas {
+        display: block;
+        width: min(800px, 100%);
+        height: auto;
+        border: 2px solid #1e293b;
+        border-radius: 8px;
+        background: #0b0e1a;
+        touch-action: none;
+      }
+
+      .controls {
+        font-size: 0.9rem;
+        color: #94a3b8;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+    <p class="controls">
+      Move: Mouse, Touch, or Arrow / A-D keys &bull; Launch / Pause: Space &bull; Restart: R
+    </p>
+    <script src="js/logic.js"></script>
+    <script src="js/game.js"></script>
+  </body>
+</html>
