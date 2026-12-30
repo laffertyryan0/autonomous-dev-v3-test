@@ -17,5 +17,6 @@ and continuously improving an interesting HTML game.
 - [x] Build the game
 - [x] Add core scoring, combo multiplier, and level progression logic (`js/logic.js`)
 - [x] Wire score/level HUD, high score persistence, and `advanceLevel` into `js/game.js`
-- [ ] Improve the visual design
+- [x] Improve the visual design
 - [ ] Expand automated game tests
+- [ ] Add synthesized Web Audio sound effects with a mute toggle
