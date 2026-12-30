@@ -15,6 +15,7 @@ and continuously improving an interesting HTML game.
 
 - [x] Decide on the game to build
 - [x] Build the game
-- [ ] Add scoring and progression
+- [x] Add core scoring, combo multiplier, and level progression logic (`js/logic.js`)
+- [x] Wire score/level HUD, high score persistence, and `advanceLevel` into `js/game.js`
 - [ ] Improve the visual design
-- [ ] Add automated game tests
+- [ ] Expand automated game tests

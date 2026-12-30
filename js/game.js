@@ -3,7 +3,33 @@
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
 
+  const HIGH_SCORE_STORAGE_KEY = 'neon-breakout-high-score';
+
+  function loadHighScore() {
+    try {
+      const raw = window.localStorage.getItem(HIGH_SCORE_STORAGE_KEY);
+      const parsed = Number.parseInt(raw, 10);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    } catch (err) {
+      return 0;
+    }
+  }
+
+  function saveHighScore(score) {
+    try {
+      window.localStorage.setItem(
+        HIGH_SCORE_STORAGE_KEY,
+        String(Math.max(0, Math.floor(score)))
+      );
+    } catch (err) {
+      // Ignore storage errors (e.g. private browsing or disabled storage)
+    }
+  }
+
+  let highScore = loadHighScore();
   let state = Logic.createInitialState();
+  state.highScore = highScore;
+
   const keys = {
     left: false,
     right: false,
@@ -11,8 +37,17 @@
 
   const ROW_COLORS = ['#ff2e93', '#ff6b35', '#ffd23f', '#00f5d4', '#3a86ff'];
 
+  function persistHighScoreIfNeeded() {
+    if (state.highScore > highScore) {
+      highScore = state.highScore;
+      saveHighScore(highScore);
+    }
+  }
+
   function resetGame() {
+    persistHighScoreIfNeeded();
     state = Logic.createInitialState();
+    state.highScore = highScore;
   }
 
   function handlePrimaryAction() {
@@ -20,7 +55,9 @@
       Logic.launchBall(state);
     } else if (state.status === 'playing' || state.status === 'paused') {
       Logic.togglePause(state);
-    } else if (state.status === 'gameover' || state.status === 'won') {
+    } else if (state.status === 'won') {
+      Logic.advanceLevel(state);
+    } else if (state.status === 'gameover') {
       resetGame();
       Logic.launchBall(state);
     }
@@ -103,12 +140,33 @@
 
     // HUD
     const remainingBricks = state.bricks.filter((b) => b.alive).length;
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = '16px system-ui, -apple-system, sans-serif';
+    const comboMultiplier = Logic.getComboMultiplier(state.combo);
+
     ctx.textAlign = 'left';
-    ctx.fillText(`Lives: ${state.lives}`, 20, 32);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '600 16px system-ui, -apple-system, sans-serif';
+    ctx.fillText(`Score: ${state.score}`, 20, 26);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '13px system-ui, -apple-system, sans-serif';
+    ctx.fillText(`Best: ${state.highScore}`, 20, 44);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '600 16px system-ui, -apple-system, sans-serif';
+    ctx.fillText(`Level ${state.level}`, state.width / 2, 26);
+    if (comboMultiplier > 1) {
+      ctx.fillStyle = '#ffd23f';
+      ctx.font = '600 13px system-ui, -apple-system, sans-serif';
+      ctx.fillText(`Combo x${comboMultiplier}`, state.width / 2, 44);
+    }
+
     ctx.textAlign = 'right';
-    ctx.fillText(`Bricks: ${remainingBricks}`, state.width - 20, 32);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '600 16px system-ui, -apple-system, sans-serif';
+    ctx.fillText(`Lives: ${state.lives}`, state.width - 20, 26);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '13px system-ui, -apple-system, sans-serif';
+    ctx.fillText(`Bricks: ${remainingBricks}`, state.width - 20, 44);
 
     // Bricks
     for (const brick of state.bricks) {
@@ -164,17 +222,27 @@
       let title = '';
       let subtitle = '';
       if (state.status === 'ready') {
-        title = 'NEON BREAKOUT';
+        if (
+          state.level === 1 &&
+          state.score === 0 &&
+          state.lives === Logic.CONFIG.initialLives
+        ) {
+          title = 'NEON BREAKOUT';
+        } else if (state.ball.stuck && remainingBricks === state.bricks.length) {
+          title = `LEVEL ${state.level}`;
+        } else {
+          title = 'READY';
+        }
         subtitle = 'Click or press Space to launch';
       } else if (state.status === 'paused') {
         title = 'PAUSED';
         subtitle = 'Press Space to resume';
       } else if (state.status === 'gameover') {
         title = 'GAME OVER';
-        subtitle = 'Click or press Space to try again';
+        subtitle = `Score: ${state.score} • Best: ${state.highScore} • Click or press Space to try again`;
       } else if (state.status === 'won') {
-        title = 'LEVEL CLEARED!';
-        subtitle = 'Click or press Space to play again';
+        title = `LEVEL ${state.level} CLEARED!`;
+        subtitle = `Score: ${state.score} • Click or press Space for Level ${state.level + 1}`;
       }
 
       ctx.fillText(title, state.width / 2, state.height / 2 - 12);
@@ -199,6 +267,7 @@
     }
 
     Logic.stepGame(state, dt);
+    persistHighScoreIfNeeded();
     render();
     requestAnimationFrame(loop);
   }
