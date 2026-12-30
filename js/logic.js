@@ -22,10 +22,34 @@
     brickPadding: 8,
     brickOffsetTop: 64,
     brickOffsetLeft: 34,
+    brickHitScore: 50,
+    brickDestroyScore: 50,
+    comboHitsPerMultiplier: 4,
+    maxComboMultiplier: 5,
+    ballSpeedPerLevel: 24,
+    maxBallSpeed: 560,
   };
 
   function clamp(value, min, max) {
     return Math.max(min, Math.min(max, value));
+  }
+
+  function getComboMultiplier(combo) {
+    if (!Number.isFinite(combo) || combo <= 0) {
+      return 1;
+    }
+    return Math.min(
+      CONFIG.maxComboMultiplier,
+      1 + Math.floor(combo / CONFIG.comboHitsPerMultiplier)
+    );
+  }
+
+  function getBallSpeedForLevel(level) {
+    const safeLevel = Number.isFinite(level) && level > 1 ? Math.floor(level) : 1;
+    return Math.min(
+      CONFIG.maxBallSpeed,
+      CONFIG.ballSpeed + (safeLevel - 1) * CONFIG.ballSpeedPerLevel
+    );
   }
 
   function createBricks(rows = CONFIG.brickRows, cols = CONFIG.brickCols) {
@@ -80,8 +104,29 @@
       ball: createBall(paddle),
       bricks: createBricks(),
       lives: CONFIG.initialLives,
+      score: 0,
+      highScore: 0,
+      level: 1,
+      combo: 0,
       status: 'ready', // 'ready' | 'playing' | 'paused' | 'won' | 'gameover'
     };
+  }
+
+  function ensureScoringFields(state) {
+    if (!Number.isFinite(state.score)) state.score = 0;
+    if (!Number.isFinite(state.highScore)) state.highScore = state.score;
+    if (!Number.isFinite(state.level) || state.level < 1) state.level = 1;
+    if (!Number.isFinite(state.combo) || state.combo < 0) state.combo = 0;
+  }
+
+  function addScore(state, basePoints) {
+    ensureScoringFields(state);
+    const points = basePoints * getComboMultiplier(state.combo);
+    state.score += points;
+    if (state.score > state.highScore) {
+      state.highScore = state.score;
+    }
+    return points;
   }
 
   function launchBall(state, angleRad = Math.PI / 6) {
@@ -101,6 +146,21 @@
     } else if (state.status === 'paused') {
       state.status = 'playing';
     }
+    return state;
+  }
+
+  function advanceLevel(state) {
+    if (!state || state.status !== 'won') {
+      return state;
+    }
+    ensureScoringFields(state);
+    state.level += 1;
+    state.combo = 0;
+    state.bricks = createBricks();
+    state.paddle = createPaddle();
+    state.ball = createBall(state.paddle);
+    state.ball.speed = getBallSpeedForLevel(state.level);
+    state.status = 'ready';
     return state;
   }
 
@@ -160,6 +220,8 @@
       return events;
     }
 
+    ensureScoringFields(state);
+
     const { ball, paddle } = state;
     ball.x += ball.vx * dt;
     ball.y += ball.vy * dt;
@@ -184,6 +246,7 @@
     // Bottom miss
     if (ball.y - ball.radius > state.height) {
       state.lives -= 1;
+      state.combo = 0;
       events.lifeLost = true;
 
       if (state.lives <= 0) {
@@ -192,6 +255,7 @@
         events.gameOver = true;
       } else {
         state.ball = createBall(paddle);
+        state.ball.speed = getBallSpeedForLevel(state.level);
         state.status = 'ready';
       }
       return events;
@@ -210,6 +274,7 @@
       ball.vx = ball.speed * Math.sin(bounceAngle);
       ball.vy = -ball.speed * Math.cos(bounceAngle);
       ball.y = paddle.y - ball.radius;
+      state.combo = 0;
       events.paddleHit = true;
     }
 
@@ -237,11 +302,15 @@
       }
 
       brick.hits -= 1;
+      state.combo += 1;
       events.brickHit = brick;
 
       if (brick.hits <= 0) {
         brick.alive = false;
         events.brickDestroyed = brick;
+        addScore(state, CONFIG.brickHitScore + CONFIG.brickDestroyScore);
+      } else {
+        addScore(state, CONFIG.brickHitScore);
       }
 
       break;
@@ -267,5 +336,8 @@
     setPaddleCenter,
     checkCircleRectCollision,
     stepGame,
+    getComboMultiplier,
+    getBallSpeedForLevel,
+    advanceLevel,
   };
 });

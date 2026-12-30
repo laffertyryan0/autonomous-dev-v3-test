@@ -18,5 +18,6 @@ and continuously improving an interesting HTML game.
 - [x] Add core scoring, combo multiplier, and level progression logic (`js/logic.js`)
 - [x] Wire score/level HUD, high score persistence, and `advanceLevel` into `js/game.js`
 - [x] Improve the visual design
-- [ ] Expand automated game tests
+- [x] Expand automated game tests
+  - Implemented the scoring/combo/level logic in `js/logic.js` that `js/game.js` already depended on (`score`, `highScore`, `level`, `combo`, `getComboMultiplier`, `advanceLevel`, `getBallSpeedForLevel`) and added tests for scoring, combo thresholds/reset, level progression, pause, paddle centering/clamping, right-wall bounce, non-fatal life loss, and the circle/rect collision helper in `tests/logic.test.js`.
 - [ ] Add synthesized Web Audio sound effects with a mute toggle
