@@ -28,7 +28,65 @@
     maxComboMultiplier: 5,
     ballSpeedPerLevel: 24,
     maxBallSpeed: 560,
+    maxBrickHits: 3,
   };
+
+  // '.' = empty, '1'..'3' = brick hit points
+  const LEVEL_LAYOUTS = [
+    {
+      name: 'Classic',
+      pattern: [
+        '2222222222',
+        '2222222222',
+        '1111111111',
+        '1111111111',
+        '1111111111',
+      ],
+    },
+    {
+      name: 'Pyramid',
+      pattern: [
+        '....22....',
+        '...2222...',
+        '..121121..',
+        '.11122111.',
+        '1111111111',
+      ],
+    },
+    {
+      name: 'Checkerboard',
+      pattern: [
+        '2.2.2.2.2.',
+        '.2.2.2.2.2',
+        '1.2.1.2.1.',
+        '.1.2.1.2.1',
+        '1.1.1.1.1.',
+        '.1.1.1.1.1',
+      ],
+    },
+    {
+      name: 'Diamond',
+      pattern: [
+        '....22....',
+        '..221122..',
+        '.21.33.12.',
+        '.11.33.11.',
+        '..121121..',
+        '....11....',
+      ],
+    },
+    {
+      name: 'Fortress',
+      pattern: [
+        '33..22..33',
+        '22.2222.22',
+        '21.1..1.12',
+        '11.1221.11',
+        '11..11..11',
+        '1..1..1..1',
+      ],
+    },
+  ];
 
   function clamp(value, min, max) {
     return Math.max(min, Math.min(max, value));
@@ -50,6 +108,54 @@
       CONFIG.maxBallSpeed,
       CONFIG.ballSpeed + (safeLevel - 1) * CONFIG.ballSpeedPerLevel
     );
+  }
+
+  function getLevelLayout(level = 1) {
+    const safeLevel = Number.isFinite(level) && level >= 1 ? Math.floor(level) : 1;
+    const count = LEVEL_LAYOUTS.length;
+    const index = (safeLevel - 1) % count;
+    const loop = Math.floor((safeLevel - 1) / count);
+    const template = LEVEL_LAYOUTS[index];
+
+    return {
+      index,
+      loop,
+      name: template.name,
+      pattern: template.pattern,
+    };
+  }
+
+  function createBricksForLevel(level = 1) {
+    const layout = getLevelLayout(level);
+    const bricks = [];
+
+    for (let row = 0; row < layout.pattern.length; row++) {
+      const line = layout.pattern[row];
+      for (let col = 0; col < line.length; col++) {
+        const cell = line[col];
+        if (cell === '.') {
+          continue;
+        }
+        const baseHits = Number.parseInt(cell, 10);
+        if (!Number.isFinite(baseHits) || baseHits <= 0) {
+          continue;
+        }
+        const hits = clamp(baseHits + layout.loop, 1, CONFIG.maxBrickHits);
+        bricks.push({
+          row,
+          col,
+          x: CONFIG.brickOffsetLeft + col * (CONFIG.brickWidth + CONFIG.brickPadding),
+          y: CONFIG.brickOffsetTop + row * (CONFIG.brickHeight + CONFIG.brickPadding),
+          width: CONFIG.brickWidth,
+          height: CONFIG.brickHeight,
+          hits,
+          maxHits: hits,
+          alive: true,
+        });
+      }
+    }
+
+    return bricks;
   }
 
   function createBricks(rows = CONFIG.brickRows, cols = CONFIG.brickCols) {
@@ -97,12 +203,14 @@
 
   function createInitialState() {
     const paddle = createPaddle();
+    const layout = getLevelLayout(1);
     return {
       width: CONFIG.canvasWidth,
       height: CONFIG.canvasHeight,
       paddle,
       ball: createBall(paddle),
-      bricks: createBricks(),
+      bricks: createBricksForLevel(1),
+      layoutName: layout.name,
       lives: CONFIG.initialLives,
       score: 0,
       highScore: 0,
@@ -156,7 +264,9 @@
     ensureScoringFields(state);
     state.level += 1;
     state.combo = 0;
-    state.bricks = createBricks();
+    const layout = getLevelLayout(state.level);
+    state.layoutName = layout.name;
+    state.bricks = createBricksForLevel(state.level);
     state.paddle = createPaddle();
     state.ball = createBall(state.paddle);
     state.ball.speed = getBallSpeedForLevel(state.level);
@@ -326,6 +436,9 @@
 
   return {
     CONFIG,
+    LEVEL_LAYOUTS,
+    getLevelLayout,
+    createBricksForLevel,
     createBricks,
     createPaddle,
     createBall,

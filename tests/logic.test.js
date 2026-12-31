@@ -26,6 +26,7 @@ test('createInitialState initializes ready state with bricks and lives', () => {
   assert.strictEqual(state.status, 'ready');
   assert.strictEqual(state.lives, Logic.CONFIG.initialLives);
   assert.strictEqual(state.bricks.length, Logic.CONFIG.brickRows * Logic.CONFIG.brickCols);
+  assert.strictEqual(state.layoutName, Logic.getLevelLayout(1).name);
   assert.strictEqual(state.ball.stuck, true);
 });
 
@@ -35,6 +36,84 @@ test('createInitialState initializes score, level, combo, and high score', () =>
   assert.strictEqual(state.highScore, 0);
   assert.strictEqual(state.level, 1);
   assert.strictEqual(state.combo, 0);
+});
+
+test('LEVEL_LAYOUTS defines valid symmetric-width patterns', () => {
+  assert.ok(Array.isArray(Logic.LEVEL_LAYOUTS));
+  assert.ok(Logic.LEVEL_LAYOUTS.length >= 4);
+
+  for (const layout of Logic.LEVEL_LAYOUTS) {
+    assert.strictEqual(typeof layout.name, 'string');
+    assert.ok(layout.name.length > 0);
+    assert.ok(Array.isArray(layout.pattern) && layout.pattern.length > 0);
+    for (const row of layout.pattern) {
+      assert.strictEqual(row.length, Logic.CONFIG.brickCols);
+      assert.match(row, /^[.123]+$/);
+    }
+  }
+});
+
+test('getLevelLayout cycles across layouts and normalizes invalid levels', () => {
+  const count = Logic.LEVEL_LAYOUTS.length;
+  const level1 = Logic.getLevelLayout(1);
+  const level2 = Logic.getLevelLayout(2);
+  const wrapped = Logic.getLevelLayout(count + 1);
+
+  assert.strictEqual(level1.index, 0);
+  assert.strictEqual(level1.loop, 0);
+  assert.strictEqual(level2.index, 1);
+  assert.strictEqual(wrapped.index, 0);
+  assert.strictEqual(wrapped.loop, 1);
+  assert.strictEqual(wrapped.name, level1.name);
+
+  assert.strictEqual(Logic.getLevelLayout(0).name, level1.name);
+  assert.strictEqual(Logic.getLevelLayout(-5).name, level1.name);
+  assert.strictEqual(Logic.getLevelLayout(NaN).name, level1.name);
+  assert.strictEqual(Logic.getLevelLayout(undefined).name, level1.name);
+});
+
+test('createBricksForLevel builds varied in-bounds non-overlapping bricks', () => {
+  const signatures = new Set();
+
+  for (let level = 1; level <= Logic.LEVEL_LAYOUTS.length; level++) {
+    const bricks = Logic.createBricksForLevel(level);
+    assert.ok(bricks.length > 0);
+
+    const coords = [];
+    for (const brick of bricks) {
+      assert.strictEqual(brick.alive, true);
+      assert.strictEqual(brick.hits, brick.maxHits);
+      assert.ok(brick.hits >= 1 && brick.hits <= Logic.CONFIG.maxBrickHits);
+      assert.ok(brick.x >= 0 && brick.x + brick.width <= Logic.CONFIG.canvasWidth);
+      assert.ok(brick.y >= 0 && brick.y + brick.height <= Logic.CONFIG.paddleY);
+      coords.push(`${brick.row}:${brick.col}`);
+    }
+
+    assert.strictEqual(new Set(coords).size, coords.length);
+    signatures.add(coords.sort().join(','));
+  }
+
+  assert.strictEqual(signatures.size, Logic.LEVEL_LAYOUTS.length);
+});
+
+test('createBricksForLevel increases brick durability on higher loops and caps it', () => {
+  const count = Logic.LEVEL_LAYOUTS.length;
+  const firstLoop = Logic.createBricksForLevel(1);
+  const secondLoop = Logic.createBricksForLevel(count + 1);
+  const farLoop = Logic.createBricksForLevel(count * 10 + 1);
+
+  assert.strictEqual(secondLoop.length, firstLoop.length);
+  for (let i = 0; i < firstLoop.length; i++) {
+    const expected = Math.min(Logic.CONFIG.maxBrickHits, firstLoop[i].maxHits + 1);
+    assert.strictEqual(secondLoop[i].maxHits, expected);
+    assert.strictEqual(farLoop[i].maxHits, Logic.CONFIG.maxBrickHits);
+  }
+});
+
+test('createBricks still creates a full rectangular grid', () => {
+  const bricks = Logic.createBricks(3, 4);
+  assert.strictEqual(bricks.length, 12);
+  assert.ok(bricks.every((b) => b.alive));
 });
 
 test('movePaddle clamps within canvas bounds and moves stuck ball', () => {
@@ -294,7 +373,7 @@ test('destroying the last brick clears the level', () => {
   assert.strictEqual(state.status, 'won');
 });
 
-test('advanceLevel rebuilds bricks, keeps score/lives, and speeds up the ball', () => {
+test('advanceLevel loads the next layout, keeps score/lives, and speeds up the ball', () => {
   const state = Logic.createInitialState();
   Logic.launchBall(state);
   state.score = 250;
@@ -313,9 +392,10 @@ test('advanceLevel rebuilds bricks, keeps score/lives, and speeds up the ball', 
   assert.strictEqual(state.highScore, 250);
   assert.strictEqual(state.lives, 2);
   assert.strictEqual(state.combo, 0);
+  assert.strictEqual(state.layoutName, Logic.getLevelLayout(2).name);
   assert.strictEqual(
     state.bricks.length,
-    Logic.CONFIG.brickRows * Logic.CONFIG.brickCols
+    Logic.createBricksForLevel(2).length
   );
   assert.ok(state.bricks.every((b) => b.alive));
   assert.strictEqual(state.ball.stuck, true);
