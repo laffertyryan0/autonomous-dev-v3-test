@@ -20,4 +20,8 @@ and continuously improving an interesting HTML game.
 - [x] Improve the visual design
 - [x] Expand automated game tests
   - Implemented the scoring/combo/level logic in `js/logic.js` that `js/game.js` already depended on (`score`, `highScore`, `level`, `combo`, `getComboMultiplier`, `advanceLevel`, `getBallSpeedForLevel`) and added tests for scoring, combo thresholds/reset, level progression, pause, paddle centering/clamping, right-wall bounce, non-fatal life loss, and the circle/rect collision helper in `tests/logic.test.js`.
-- [ ] Add synthesized Web Audio sound effects with a mute toggle
+- [x] Add synthesized Web Audio sound effects with a mute toggle
+  - Added `js/audio.js` with Web Audio synthesized effects (wall, paddle, combo-scaled brick hit/destroy, launch, life lost, level cleared, game over) and `localStorage`-persisted mute state, wired `#muteToggle` and the `M` key into `index.html` and `js/game.js`, and added unit tests in `tests/audio.test.js`.
+- [ ] Add varied brick layouts across levels
+- [ ] Add falling power-ups (e.g. wide paddle, multi-ball, extra life)
+- [ ] Add a single test runner script (e.g. `package.json` `npm test` or `tests/run.js`) that executes all test suites

@@ -1,6 +1,10 @@
 (function () {
   const Logic = window.BreakoutLogic;
+  const audio = window.BreakoutAudio
+    ? window.BreakoutAudio.createAudioController()
+    : null;
   const canvas = document.getElementById('gameCanvas');
+  const muteButton = document.getElementById('muteToggle');
   const ctx = canvas.getContext('2d');
 
   const HIGH_SCORE_STORAGE_KEY = 'neon-breakout-high-score';
@@ -28,6 +32,26 @@
       // Ignore storage errors (e.g. private browsing or disabled storage)
     }
   }
+
+  function updateMuteButton() {
+    if (!muteButton || !audio) {
+      return;
+    }
+    const muted = audio.isMuted();
+    muteButton.textContent = muted ? 'Sound: Off' : 'Sound: On';
+    muteButton.setAttribute('aria-pressed', muted ? 'true' : 'false');
+    muteButton.classList.toggle('is-muted', muted);
+  }
+
+  function toggleMute() {
+    if (!audio) {
+      return;
+    }
+    audio.toggleMute();
+    updateMuteButton();
+  }
+
+  updateMuteButton();
 
   let highScore = loadHighScore();
   let state = Logic.createInitialState();
@@ -141,10 +165,16 @@
         55,
         150
       );
+      if (audio) {
+        audio.playPaddleHit();
+      }
     }
 
     if (events.wallHit) {
       spawnParticles(state.ball.x, state.ball.y, '#94a3b8', 5, 40, 120);
+      if (audio) {
+        audio.playWallHit();
+      }
     }
 
     if (events.brickDestroyed) {
@@ -155,6 +185,9 @@
       if (scoreDelta > 0) {
         spawnPopup(center.x, center.y - 4, `+${scoreDelta}`, color);
       }
+      if (audio) {
+        audio.playBrickDestroy(state.combo);
+      }
     } else if (events.brickHit) {
       const center = getBrickCenter(events.brickHit);
       const color = getBrickColor(events.brickHit);
@@ -162,18 +195,31 @@
       if (scoreDelta > 0) {
         spawnPopup(center.x, center.y - 4, `+${scoreDelta}`, '#e2e8f0');
       }
+      if (audio) {
+        audio.playBrickHit(state.combo);
+      }
     }
 
     if (events.lifeLost) {
       effects.damageFlash = 1;
       effects.trail.length = 0;
       triggerShake(6.5, 0.24);
+      if (audio) {
+        if (events.gameOver) {
+          audio.playGameOver();
+        } else {
+          audio.playLifeLost();
+        }
+      }
     }
 
     if (events.levelCleared) {
       effects.trail.length = 0;
       spawnParticles(state.width / 2, state.height / 2, '#00f5d4', 24, 90, 280);
       spawnParticles(state.width / 2, state.height / 2, '#ffd23f', 24, 90, 280);
+      if (audio) {
+        audio.playLevelCleared();
+      }
     }
   }
 
@@ -245,6 +291,9 @@
   function handlePrimaryAction() {
     if (state.status === 'ready') {
       Logic.launchBall(state);
+      if (audio) {
+        audio.playLaunch();
+      }
     } else if (state.status === 'playing' || state.status === 'paused') {
       Logic.togglePause(state);
     } else if (state.status === 'won') {
@@ -253,6 +302,9 @@
     } else if (state.status === 'gameover') {
       resetGame();
       Logic.launchBall(state);
+      if (audio) {
+        audio.playLaunch();
+      }
     }
   }
 
@@ -271,6 +323,8 @@
       handlePrimaryAction();
     } else if (e.key === 'r' || e.key === 'R') {
       resetGame();
+    } else if (e.key === 'm' || e.key === 'M') {
+      toggleMute();
     }
   });
 
@@ -281,6 +335,13 @@
       keys.right = false;
     }
   });
+
+  if (muteButton) {
+    muteButton.addEventListener('click', () => {
+      toggleMute();
+      muteButton.blur();
+    });
+  }
 
   canvas.addEventListener('mousemove', (e) => {
     Logic.setPaddleCenter(state, getCanvasX(e.clientX));
