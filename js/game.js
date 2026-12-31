@@ -550,9 +550,16 @@
 
       // Armored border for multi-hit bricks
       if (brick.hits > 1) {
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = brick.hits >= 3 ? '#ffffff' : 'rgba(255, 255, 255, 0.9)';
+        ctx.lineWidth = brick.hits >= 3 ? 2.4 : 1.6;
         ctx.stroke();
+
+        if (brick.hits >= 3) {
+          ctx.strokeStyle = 'rgba(11, 14, 26, 0.5)';
+          ctx.lineWidth = 1;
+          drawRoundedRect(brick.x + 3, brick.y + 3, brick.width - 6, brick.height - 6, 3);
+          ctx.stroke();
+        }
       }
 
       // Crack lines on damaged bricks
@@ -687,12 +694,16 @@
         state.lives === Logic.CONFIG.initialLives
       ) {
         title = 'NEON BREAKOUT';
+        subtitle = 'Click or press Space to launch';
       } else if (state.ball.stuck && remainingBricks === state.bricks.length) {
         title = `LEVEL ${state.level}`;
+        subtitle = state.layoutName
+          ? `${state.layoutName}  •  Click or press Space to launch`
+          : 'Click or press Space to launch';
       } else {
         title = 'READY';
+        subtitle = 'Click or press Space to launch';
       }
-      subtitle = 'Click or press Space to launch';
       accent = '#00f5d4';
     } else if (state.status === 'paused') {
       title = 'PAUSED';
@@ -703,8 +714,14 @@
       subtitle = `Score: ${state.score}  •  Best: ${state.highScore}  •  Click or press Space to try again`;
       accent = '#ff2e93';
     } else if (state.status === 'won') {
+      const nextLayout =
+        typeof Logic.getLevelLayout === 'function'
+          ? Logic.getLevelLayout(state.level + 1)
+          : null;
       title = `LEVEL ${state.level} CLEARED!`;
-      subtitle = `Score: ${state.score}  •  Click or press Space for Level ${state.level + 1}`;
+      subtitle = nextLayout
+        ? `Score: ${state.score}  •  Next: ${nextLayout.name}  •  Space to continue`
+        : `Score: ${state.score}  •  Click or press Space for Level ${state.level + 1}`;
       accent = '#ffd23f';
     }
 
